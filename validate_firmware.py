@@ -6,7 +6,7 @@ from struct import unpack_from
 from zipfile import ZipFile
 
 from unpack import APP_MASK, BASE, TAG, app_bytes
-from update_ts401 import Step, blocks
+from update_ts401 import IDENTIFY, Step, blocks
 
 NAME = "TS401_GL_V5.61.bin"
 STOCK_BIN = "9f307493769cc8bf509504d5410226232f86e6fa7c17972b73c29e3d63bdcb84"
@@ -68,7 +68,7 @@ def verify_reset(raw):
 
 
 def firmware_steps(payload):
-    yield Step("identify", bytes.fromhex("aa55c9"), 2000)
+    yield IDENTIFY
     yield Step("select program", bytes.fromhex("aa55c00102030405ff"), 2000, 0x81)
     yield Step("erase program", bytes.fromhex("aa55c200400008f2ff"), 5000, 0x83)
     yield from blocks(payload, BASE)

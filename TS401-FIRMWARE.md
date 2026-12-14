@@ -66,7 +66,7 @@ has SHA-256 `d74e99a3f4454a71a74928b1feb04409698c6c85b22d426c1eb71f3fe3a93758`.
 
 ```sh
 python3 compare_pcap.py inspect/ts401-firmware.pcap --firmware inspect/TS401_GL_V5.61.bin
-python3 -m unittest -v test_mac_update
+python -m unittest -v test_maxi_update
 ```
 
 The first identity request to finish ACK took 18.53 seconds. The 124
@@ -78,17 +78,18 @@ on block 0, `20` on blocks 1–122 and `EA` on block 123. There were 51
 
 MaxiLink repeated erase after 5.125 s. The only `B4 96 83 00 00 23`
 arrived 5.3125 s after the first request. The trace cannot attribute it
-to either request. `mac_update.py --write-firmware` validates the pinned
+to either request. `maxi_update.py --write-firmware` validates the pinned
 stock BIN, sends erase once and waits up to 30 s. Replay omits the GUI
 identity, second erase and redundant headers, retaining all E1 retries.
 
 ## Native macOS hardware transfer
 
 The scanner re-entered Update Mode after the Windows update and replied
-`TS401`. With both VMs stopped, the following command wrote stock V5.61:
+`TS401`. With both VMs stopped, the original macOS updater wrote stock
+V5.61. The equivalent command with the cross-platform CLI is:
 
 ```sh
-caffeinate -i uv run --with pyserial python mac_update.py --write-firmware inspect/TS401_GL_V5.61.bin
+python maxi_update.py --write-firmware inspect/TS401_GL_V5.61.bin
 ```
 
 The scanner acknowledged one erase, all 124 blocks with zero retries,

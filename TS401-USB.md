@@ -14,7 +14,7 @@ between the TS401 and a tire sensor.
 
 **Windows 7 MaxiLink completed a stock database-only update on a subsequent attempt.** The database
 sequence includes an erase before data transfer. `update_ts401.py` is
-offline only; `mac_update.py --write-stock` performs a live update.
+offline only; `maxi_update.py --write-stock` performs a live update.
 
 ## 1. Connection and identification
 
@@ -35,7 +35,7 @@ no line terminator. The ID is shared by other STM32 devices. With the
 TS401 as the only matching serial device, run:
 
 ```sh
-uv run --with pyserial python ts401_identify.py
+python maxi_update.py --identify
 ```
 
 Actual exchange, hex:
@@ -52,7 +52,7 @@ The installed MaxiLink II 1.10 executable had SHA-256
 different from the emulated build below. The Windows queries were sent
 directly by PowerShell, not by MaxiLink.
 
-[ts401_identify.py](ts401_identify.py) sends only this request and
+[maxi_update.py](maxi_update.py) with `--identify` sends only this request and
 requires the exact five-byte reply within two seconds.
 
 ## 2. File preparation
@@ -252,7 +252,7 @@ all 3,456 body ACKs with zero retries and the expected finish response
 “DTC Update has been done!” This verifies the serial exchange for the stock
 archive, not flash readback or capacity for an enlarged archive.
 
-[mac_update.py](mac_update.py) validates the AUT and pins the untagged
+[maxi_update.py](maxi_update.py) validates the AUT and pins the untagged
 payload to SHA-256 `b73faa8f6bf1d3c93b5b4c269bbbbf3759d4c341c1d3036c6a2f9e0ce78cc9a6`
 for `--write-stock` before opening the port. `--write-programming` instead
 requires `2a93ec231c93be2f23cd47a38c124f70a1df636ef8e0eab9b439e1a1fbaf82ec`
@@ -281,7 +281,7 @@ Only an explicit `E1` body response triggers a repeat of the header and
 body, up to three total attempts. A timeout or mismatched ACK stops
 the transfer. No command automatically restarts an interrupted erase.
 
-`python3 -m unittest -v test_mac_update` replays the successful Windows
+`python -m unittest -v test_maxi_update` replays the successful Windows
 capture, omitting the extra identity and redundant headers without
 intervening replies. It checks the actual outbound bytes against the
 recording, including retries, and injects invalid replies at each stage.

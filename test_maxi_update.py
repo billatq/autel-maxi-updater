@@ -3,7 +3,9 @@ from pathlib import Path
 import unittest
 
 from compare_pcap import transfers
-from mac_update import exchange, live_plan, transfer
+from maxi_update import exchange, live_plan, main, select_port, transfer
+from types import SimpleNamespace
+from unittest.mock import patch
 from update_ts401 import steps
 
 
@@ -33,7 +35,34 @@ def fixture(name):
     return path
 
 
-class MacUpdateTest(unittest.TestCase):
+class DiscoveryTest(unittest.TestCase):
+    def test_platform_port_names(self):
+        for name in ("COM8", "/dev/ttyACM0", "/dev/cu.usbmodem123"):
+            candidate = SimpleNamespace(device=name, vid=0x0483, pid=0x5740)
+            unknown = SimpleNamespace(device="other", vid=None, pid=None)
+            self.assertEqual(select_port([candidate, unknown, candidate]), name)
+
+    def test_no_match_or_ambiguous(self):
+        with self.assertRaisesRegex(ValueError, "No STM32"):
+            select_port([SimpleNamespace(device="COM1", vid=0x0483, pid=0x5720)])
+        with self.assertRaisesRegex(ValueError, "Multiple STM32"):
+            select_port([SimpleNamespace(device=p, vid=0x0483, pid=0x5740) for p in ("COM8", "COM9")])
+
+    @patch("serial.tools.list_ports.comports")
+    @patch("serial.Serial")
+    def test_manual_identity(self, serial, enumerate_ports):
+        port = serial.return_value.__enter__.return_value
+        port.in_waiting = 0
+        port.write.return_value = 3
+        port.read.return_value = b"TS401"
+        main(["--port", "COM12", "--identify"])
+        enumerate_ports.assert_not_called()
+        self.assertEqual(serial.call_args.args, ("COM12", 115200))
+        port.write.assert_called_once_with(b"\xaa\x55\xc9")
+        port.read.assert_called_once_with(5)
+
+
+class MaxiUpdateTest(unittest.TestCase):
     def test_wrong_identity_stops_before_selection(self):
         port = RecordedPort([(0, 3, b"\xaa\x55\xc9"), (0, 0x81, b"TS101")])
         with self.assertRaisesRegex(ValueError, "identify"):

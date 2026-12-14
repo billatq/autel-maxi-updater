@@ -28,6 +28,9 @@ class Step:
             raise ValueError(f"{self.name}: unexpected reply {reply.hex(' ') or '(empty)'}")
 
 
+IDENTIFY = Step("identify", bytes.fromhex("aa55c9"), 2000)
+
+
 def load_aut(path):
     data = path.read_bytes()
     if not data.startswith(TAG):
@@ -46,7 +49,7 @@ def load_aut(path):
 def steps(payload):
     if not payload:
         raise ValueError("Empty payload")
-    yield Step("identify", bytes.fromhex("aa55c9"), 2000)
+    yield IDENTIFY
     yield Step("select database", bytes.fromhex("aa55c00504030201ff"), 2000, 0x81)
     yield Step("erase", bytes.fromhex("aa55c20000000000ff"), 300000, 0x83)
     yield from blocks(payload, 0)
