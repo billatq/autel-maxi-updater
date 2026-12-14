@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.venv/
+.DS_Store
+inspect/
+installer/
+*.aut
+*.bin
+*.raw
+*.zip
+*.exe
+*.pcap
+*.pcapng
+*.etl
