@@ -1,9 +1,4 @@
 """TS401 GL V5.61 AT tables. Offsets in the index are absolute within the table."""
-import csv
-import json
-from pathlib import Path
-
-ROOT = Path("inspect/resources/scanner/eobd")
 ROR = bytes((x % 256 >> 3) | (x % 8 << 5) for x in range(-1, 255))
 ROL = bytes(1 + ((x << 3 | x >> 5) & 255) & 255 for x in range(256))
 
@@ -89,54 +84,3 @@ def coverage(menu, texts):
                        active_id=num(data[11:13]), menu_id=f"{key:012x}", text_id=text.hex())
 
     yield from walk(0x01fe00000001, [])
-
-
-def write_csv(name, records):
-    with Path("inspect", name).open("w", newline="", encoding="utf-8") as out:
-        columns = dict.fromkeys(k for row in records for k in row)
-        writer = csv.DictWriter(out, fieldnames=list(columns))
-        writer.writeheader()
-        writer.writerows(records)
-
-
-def export_table(name, rows, width):
-    folder = Path("inspect/decoded")
-    folder.mkdir(exist_ok=True)
-    with (folder / f"{name}.json").open("w", encoding="utf-8") as out:
-        out.write("{\n")
-        for i, (key, fields) in enumerate(rows.items()):
-            record = {"hex": [f.hex() for f in fields]}
-            if name.endswith("_menu"):
-                text, flags, count, data = fields
-                record.update(text_id=text.hex(), flags=flags.hex())
-                if num(count):
-                    record["children"] = [data[p:p+6].hex() for p in range(0, len(data), 6)]
-                else:
-                    record["active_id"] = num(data[11:13])
-            else:
-                record["text"] = [f.rstrip(b"\0").decode("latin1") for f in fields]
-            if i:
-                out.write(",\n")
-            out.write(f'  "{key:0{width*2}x}": ' + json.dumps(record, ensure_ascii=False))
-        out.write("\n}\n")
-
-
-if __name__ == "__main__":
-    tables = {}
-    for path in sorted(ROOT.glob("*.tab")):
-        table = Table(path)
-        if table.encode() != path.read_bytes():
-            raise ValueError(f"Round trip failed: {path}")
-        tables[path.stem] = table.rows
-        export_table(path.stem, table.rows, table.width)
-    print(f"{len(tables)} tables rebuilt byte-for-byte")
-    for region in ("us", "eu"):
-        rows = list(coverage(tables[region+"_menu"], tables["en_text"]))
-        write_csv(f"{region}_coverage.csv", rows)
-        print(region, len(rows), "vehicle entries")
-    for name in ("Active", "Express"):
-        write_csv(name + ".csv", [
-            {"id": key, **{f"field_{i}": v.rstrip(b"\0").decode("latin1")
-                           for i, v in enumerate(fields, 1)}}
-            for key, fields in tables[name].items()
-        ])

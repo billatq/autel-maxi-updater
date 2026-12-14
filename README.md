@@ -1,12 +1,7 @@
 # autel-maxi-updater
 
-Independent USB updater for the **Autel MaxiTPMS TS401 GL V5.61** on
+Independent USB updater for the **Autel MaxiTPMS TS401** on
 macOS, Linux and Windows. Requires Python 3.10+ and pyserial.
-
-Tested on one TS401 using macOS: stock application firmware, the stock
-database, and two experimental US database builds. Native Python writes
-on Linux and Windows still need hardware testing. Live writes require an exact match
-to a known image hash. Other Autel models and firmware versions are untested.
 
 ## Getting started
 
@@ -17,25 +12,45 @@ Use `python3` or `py` instead of `python` if needed.
 python -m pip install -r requirements.txt
 ```
 
-Supply your own
-`TS401_Update_GL_V5.61.zip` in the project directory. Firmware, databases,
-Windows installers and USB captures are not distributed here.
+Extract the GL V5.61 update files into the project directory. You need
+only `TS401_V5.61.aut` to build the expanded database or restore stock.
+`TS401_GL_V5.61.bin` is for firmware updates. The updater validates the
+selected file before opening the serial port.
 
-Extract `TS401_GL_V5.61.bin` and `TS401_V5.61.aut` beside the ZIP using
-your system's archive tool, then validate them offline:
+## Build the expanded US database
 
 ```sh
-python validate_firmware.py TS401_GL_V5.61.bin
-python update_ts401.py --dry-run TS401_V5.61.aut
+python build_database.py TS401_V5.61.aut
 ```
 
-Power off the scanner, hold **N**, and connect USB to the computer or VM
-running the updater. Close MaxiLink and other serial applications.
+This creates `TS401-programming-sorted.aut` with 2,492 stock selections
+and 205 additions from [database.csv](database.csv). The builder sorts
+US makes and models, updates all four languages and verifies the donor
+profile, OEM part, supplier and frequency against the stock database.
+
+Each CSV row supplies a target make, model and display label. `donor` is
+the hexadecimal ID of the stock selection to reuse. Preserve leading
+zeros and row order to reproduce the pinned image. A `?` marks an
+experimental selection. `source`, `page` and `ts508_relearn` are reference
+fields, not instructions for the scanner.
+
+Use `--csv FILE.csv -o OUTPUT.aut` to build a different file offline.
+Live writes accept only known payload hashes.
+
+## Enter Update Mode
+
+1. Connect the TS401 to the computer by USB and power it on.
+2. Select **Update Mode** on the scanner and press **Y** twice.
+3. Close any other program using the serial port, then check the connection:
 
 ```sh
 python maxi_update.py --list-ports
 python maxi_update.py --identify
 ```
+
+**Quick entry:** With the scanner powered off and USB disconnected,
+hold **N** while plugging in the USB cable. This enters the same Update
+Mode directly, even if you can't reach the menu.
 
 Look for `TS401 identified`. Listing opens no ports. Automatic discovery
 requires exactly one port with USB ID `0483:5740`. If several match or a
@@ -49,7 +64,7 @@ the scanner must reply `TS401` before any update command is sent.
 | Linux | `python maxi_update.py --port /dev/ttyACM0 --identify` | Check device permissions and membership in the serial group (often `dialout`). |
 | macOS | `python maxi_update.py --port /dev/cu.usbmodem123 --identify` | Use the callout port shown by `--list-ports`. |
 
-## Install a stock update
+## Install an update
 
 Each command **erases and replaces** the indicated component. Keep the
 computer awake and USB connected through the scanner's completion message.
@@ -63,23 +78,27 @@ Update Mode and check completion before proceeding.
 python maxi_update.py --write-firmware TS401_GL_V5.61.bin
 ```
 
-**DTC (vehicle database):**
+**DTC (expanded US database):**
+
+```sh
+python maxi_update.py --write-programming-sorted TS401-programming-sorted.aut
+```
+
+**DTC (restore the stock database):**
 
 ```sh
 python maxi_update.py --write-stock TS401_V5.61.aut
 ```
 
 The application image requires a working bootloader. It cannot initialize
-a blank chip. `--write-programming` and `--write-programming-sorted` are
-for two specific experimental databases; they do not accept arbitrary AUTs.
+a blank chip.
 
 ## Protocol and tests
 
-- [USB database protocol](TS401-USB.md): framing, acknowledgments, retries and captured behavior.
-- [Firmware validation](TS401-FIRMWARE.md): image layout, reset emulation and Update Program.
+- [Database format](DATABASE.md): AUT directory, AT table codec, menu
+  links, donor fields and a worked decoder example.
+- [USB protocol](PROTOCOL.md): serial settings, command bytes, block
+  layout, retry rules and test vectors.
 
-Run `python -m unittest -v` for offline tests. Tests requiring local
-captures or update images skip when those files are absent. Paths under
-`inspect/` and `installer/` in the research notes refer to local fixtures.
-The optional Windows emulator requires `pefile`, `unicorn` and the
-specific `installer/pctoolkit2.exe` identified in the protocol notes.
+Run `python -m unittest -v` for offline tests. The database build test
+requires `TS401_V5.61.aut` in the working directory.
